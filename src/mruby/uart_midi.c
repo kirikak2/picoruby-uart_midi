@@ -81,6 +81,13 @@ mrb_uart_midi_input_is_running(mrb_state *mrb, mrb_value self)
     return mrb_bool_value(UART_MIDI_Input_is_running());
 }
 
+/* UART_MIDI#_transport_bit -> its bit in the transport registry, 0 before the driver is up */
+static mrb_value
+mrb_uart_midi_transport_bit(mrb_state *mrb, mrb_value self)
+{
+    return mrb_fixnum_value(UART_MIDI_transport_bit());
+}
+
 void
 mrb_picoruby_uart_midi_gem_init(mrb_state *mrb)
 {
@@ -134,6 +141,8 @@ mrb_picoruby_uart_midi_gem_init(mrb_state *mrb)
                          mrb_uart_midi_input_stop, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, class_UART_MIDI, MRB_SYM(_input_is_running),
                          mrb_uart_midi_input_is_running, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, class_UART_MIDI, MRB_SYM(_transport_bit),
+                         mrb_uart_midi_transport_bit, MRB_ARGS_NONE());
 }
 
 void
