@@ -81,6 +81,28 @@ mrb_uart_midi_input_is_running(mrb_state *mrb, mrb_value self)
     return mrb_bool_value(UART_MIDI_Input_is_running());
 }
 
+/* UART_MIDI#_read_byte -> the next received MIDI byte, or nil (for
+ * picoruby-midibase's getevent, mrblib_midibase/). Takes from the same RX
+ * buffer picoruby-midi's input task reads: use one or the other. */
+static mrb_value
+mrb_uart_midi_read_byte(mrb_state *mrb, mrb_value self)
+{
+    uint8_t b;
+    if (UART_MIDI_read_bytes(&b, 1) < 1) return mrb_nil_value();
+    return mrb_fixnum_value(b);
+}
+
+/* UART_MIDI#_write_bytes(bytes) -> bytes written, or -1. The bytes go out
+ * as they are, in one write (a whole message from MIDIBASE.encode). */
+static mrb_value
+mrb_uart_midi_write_bytes(mrb_state *mrb, mrb_value self)
+{
+    mrb_value str;
+    mrb_get_args(mrb, "S", &str);
+    return mrb_fixnum_value(UART_MIDI_send_raw((const uint8_t *)RSTRING_PTR(str),
+                                               (size_t)RSTRING_LEN(str)));
+}
+
 /* UART_MIDI#_transport_bit -> its bit in the transport registry, 0 before the driver is up */
 static mrb_value
 mrb_uart_midi_transport_bit(mrb_state *mrb, mrb_value self)
@@ -88,8 +110,10 @@ mrb_uart_midi_transport_bit(mrb_state *mrb, mrb_value self)
     return mrb_fixnum_value(UART_MIDI_transport_bit());
 }
 
+/* Named by the funcname mrbgem.rake gives (not picoruby_uart_midi, which is
+ * upstream picoruby-uart-midi's too) */
 void
-mrb_picoruby_uart_midi_gem_init(mrb_state *mrb)
+mrb_picoruby_uart_midi_driver_gem_init(mrb_state *mrb)
 {
     struct RClass *class_UART_MIDI =
         mrb_define_class_id(mrb, MRB_SYM(UART_MIDI), mrb->object_class);
@@ -143,10 +167,14 @@ mrb_picoruby_uart_midi_gem_init(mrb_state *mrb)
                          mrb_uart_midi_input_is_running, MRB_ARGS_NONE());
     mrb_define_method_id(mrb, class_UART_MIDI, MRB_SYM(_transport_bit),
                          mrb_uart_midi_transport_bit, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, class_UART_MIDI, MRB_SYM(_read_byte),
+                         mrb_uart_midi_read_byte, MRB_ARGS_NONE());
+    mrb_define_method_id(mrb, class_UART_MIDI, MRB_SYM(_write_bytes),
+                         mrb_uart_midi_write_bytes, MRB_ARGS_REQ(1));
 }
 
 void
-mrb_picoruby_uart_midi_gem_final(mrb_state *mrb)
+mrb_picoruby_uart_midi_driver_gem_final(mrb_state *mrb)
 {
     /* Keep the UART up across scripts, as the mruby/c build does: the MIDI
      * input task and C-side senders (MIDI_transport_send) may still use it. */
