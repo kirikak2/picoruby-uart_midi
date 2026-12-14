@@ -134,6 +134,11 @@ bool UART_MIDI_Input_was_started(void);
 int  UART_MIDI_bytes_available(void);
 int  UART_MIDI_read_bytes(uint8_t *out_buffer, size_t max_len);
 
+/* The UART's bit in the transport registry (picoruby-midi_transport):
+ * whichever was free when the driver first came up (no bit is reserved);
+ * 0 before that. What picoruby-midi routes by (UART_MIDI#transport_id). */
+uint16_t UART_MIDI_transport_bit(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -16,6 +16,7 @@
 #include "driver/gpio.h"
 #include "esp_log.h"
 #include "../../include/uart_midi.h"
+#include "midi_transport.h"   /* picoruby-midi_transport */
 
 static const char *TAG       = "UART_MIDI";
 static const char *INPUT_TAG = "UART_MIDI_INPUT";
@@ -75,6 +76,59 @@ static int wire_bytes_for_cin(uint8_t cin)
         default:
             return 0;
     }
+}
+
+/* ---------------------------------------------------------------------
+ * The UART as a transport (picoruby-midi_transport)
+ *
+ * A byte source whose clock is measured: whoever reads the transports
+ * (picoruby-midi's input task) reads the MIDI byte stream and parses it.
+ * start_input starts the UART's own receive task, which keeps the driver's
+ * RX buffer from overflowing. Registered once the driver is up; the bit is
+ * whichever was free (none is reserved) and stays.
+ * ------------------------------------------------------------------- */
+
+static uint16_t g_bit;
+
+static int t_send(void *ctx, uint8_t cable, uint8_t cin, uint8_t b1, uint8_t b2, uint8_t b3)
+{
+    (void)ctx;
+    return UART_MIDI_send_packet(cable, cin, b1, b2, b3);
+}
+static int t_read(void *ctx, uint8_t *buf, size_t maxlen) { (void)ctx; return UART_MIDI_read_bytes(buf, maxlen); }
+static int t_avail(void *ctx) { (void)ctx; return UART_MIDI_bytes_available(); }
+/* Up once the driver is installed: sending works from then on, and the
+ * reader reads received bytes from the driver's RX buffer */
+static bool t_connected(void *ctx) { (void)ctx; return g_status == UART_MIDI_READY; }
+static int t_start_input(void *ctx)
+{
+    (void)ctx;
+    if (g_status != UART_MIDI_READY) return -1;
+    return UART_MIDI_Input_is_running() ? 0 : UART_MIDI_Input_start();
+}
+
+static const midi_transport_ops_t s_ops = {
+    .send_packet     = t_send,
+    .read_bytes      = t_read,
+    .bytes_available = t_avail,
+    .is_connected    = t_connected,
+    .transport_id    = MIDI_TRANSPORT_ID_SERIAL,
+    .start_input     = t_start_input,
+};
+/* Const: in .rodata, off the internal-DRAM .bss */
+static const midi_transport_t s_transport = { &s_ops, NULL };
+
+static void register_transport(void)
+{
+    if (g_bit != 0) return;
+    g_bit = MIDI_transport_register_with(&s_transport,
+                                         MIDI_TRANSPORT_F_BYTE_SOURCE | MIDI_TRANSPORT_F_TRACK_CLOCK);
+    if (g_bit == 0) ESP_LOGW(TAG, "MIDI transport registry full: the UART is no transport");
+}
+
+uint16_t UART_MIDI_transport_bit(void)
+{
+    return g_bit;
 }
 
 int UART_MIDI_init(int tx_pin, int rx_pin, uint32_t baud)
@@ -139,8 +193,9 @@ int UART_MIDI_init(int tx_pin, int rx_pin, uint32_t baud)
     }
 
     g_status = UART_MIDI_READY;
-    ESP_LOGI(TAG, "UART_MIDI initialized (UART%d, TX=%d, RX=%d, %lu baud)",
-             UART_MIDI_UART_NUM, tx_pin, rx_pin, (unsigned long)baud);
+    register_transport();
+    ESP_LOGI(TAG, "UART_MIDI initialized (UART%d, TX=%d, RX=%d, %lu baud), transport 0x%04X",
+             UART_MIDI_UART_NUM, tx_pin, rx_pin, (unsigned long)baud, (unsigned)g_bit);
     return 0;
 }
 

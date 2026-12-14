@@ -125,6 +125,15 @@ c_uart_midi_input_is_running(mrbc_vm *vm, mrbc_value v[], int argc)
 }
 
 /*
+ * UART_MIDI#_transport_bit -> its bit in the transport registry
+ */
+static void
+c_uart_midi_transport_bit(mrbc_vm *vm, mrbc_value v[], int argc)
+{
+    SET_INT_RETURN(UART_MIDI_transport_bit());
+}
+
+/*
  * Gem initialization
  */
 void
@@ -186,4 +195,5 @@ mrbc_uart_midi_init(mrbc_vm *vm)
     mrbc_define_method(vm, class_UART_MIDI, "_input_start",      c_uart_midi_input_start);
     mrbc_define_method(vm, class_UART_MIDI, "_input_stop",       c_uart_midi_input_stop);
     mrbc_define_method(vm, class_UART_MIDI, "_input_is_running", c_uart_midi_input_is_running);
+    mrbc_define_method(vm, class_UART_MIDI, "_transport_bit",    c_uart_midi_transport_bit);
 }

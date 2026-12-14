@@ -25,10 +25,11 @@ class UART_MIDI
     _init(tx_pin, rx_pin, baud)
   end
 
-  # Identifier consumed by picoruby-midi's transport-mask dispatch.
-  # Matches MIDI_TRANSPORT_ID_SERIAL.
+  # Its bit in the transport registry (picoruby-midi_transport), what
+  # picoruby-midi routes by: whichever was free when the driver came up (no
+  # bit is reserved), 0 before
   def transport_id
-    2
+    _transport_bit
   end
 
   def tx_pin; @tx_pin; end
