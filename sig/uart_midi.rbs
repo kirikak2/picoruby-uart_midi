@@ -43,4 +43,7 @@ class UART_MIDI
   def _input_start: () -> Integer
   def _input_stop: () -> nil
   def _input_is_running: () -> bool
+  def _transport_bit: () -> Integer
+  def _read_byte: () -> (Integer | nil)
+  def _write_bytes: (String bytes) -> Integer
 end
